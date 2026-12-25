@@ -32,15 +32,16 @@
 
             const data = await response.json();
 
-            if (data.length === 0) {
+            if (data.results.length === 0) {
                 resultsDiv.textContent = 'No recommendations found.';
                 return;
             }
 
-            resultsDiv.innerHTML = '<h2>Recommendations</h2>';
+            resultsDiv.innerHTML = '<h2></h2>';
+            resultsDiv.querySelector('h2').textContent = `Because you liked: ${data.selected}`;
             const ul = document.createElement('ul');
 
-            data.forEach(book => {
+            data.results.forEach(book => {
                 const li = document.createElement('li');
 
                 const title = document.createElement('strong');

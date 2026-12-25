@@ -23,16 +23,16 @@ NOISE = {
     # okuma durumu
     "to-read", "currently-reading", "tbr", "maybe", "re-read","re-reads","to-reread", "to-re-read", "currently-reading", "currently-reading-list",
     "dnf", "did-not-finish", "abandoned", "reviewed","re-reading", "reread", "rereading","to-re-read","book-club","book-shelf",
-    "personal-library", "personal-collection", "personal-bookshelf", "personal-shelf", "my-bookshelf","unfinished","on-hold",
+    "personal-library", "personal-collection", "personal-bookshelf", "personal-shelf", "my-bookshelf","unfinished","on-hold","rereads",
 
     # beğeni
     "favorites", "favourites", "favorite", "favorite-series","favourite",
     "4-stars", "5-stars","childhood-favorites", "childhood-favourite", "childhood-favourites",
-    "my-favorites","faves","recommendations","favs","favourite-books","favorite-books","favorite-book","favourite-book",
+    "my-favorites","faves","recommendations","favs","favourite-books","favorite-books","favorite-book","favourite-book","all-time-favorites","all-time-favourites","all-time-favorite","all-time-favourite","favorite-series","favourite-series","favorite-series-books","favourite-series-books",
 
     # içerik hakkında bir şey söylemeyenler
     "default", "books", "novels", "fiction", "series",
-    "part-of-a-series", "first-in-series",
+    "part-of-a-series", "first-in-series","novel",
     
     "1001-books-to-read-before-you-die", "1001-books", "1001-books-to-read","1001"
 }
@@ -45,10 +45,12 @@ SYNONYMS = {
     "children-s": "children", "children-s-books": "children",
     "children-s-lit": "children", "children-s-literature": "children",
     "childhood-books": "children", "juvenile": "children",
+    "childhood": "children",
 
     # genç
     "ya": "young-adult", "ya-fiction": "young-adult",
     "ya-fantasy": "young-adult", "teen": "young-adult", "youth": "young-adult",
+    "young-adult-fiction": "young-adult", "young-adult-fantasy": "young-adult",
 
     # yetişkin
     "adult-fiction": "adult",
@@ -105,6 +107,30 @@ def is_sequel(title):
 def normalize(x):
     return ((x - x.min()) / (x.max() - x.min()))
 
+
+def match_label(score):
+    if score >= 0.65:
+        return "Very strong match"
+    elif score >= 0.5:
+        return "Strong match"
+    elif score >= 0.25:
+        return "Worth a look"
+    else:
+        return "none"
+
+def score_book(idx):
+    scores = cosine_similarity(matrix[idx], matrix).flatten()
+    emb_scores = cosine_similarity(embeddings[idx].reshape(1, -1), embeddings).flatten()
+    
+    
+    scores[idx] = 0
+    emb_scores[idx] = 0
+    
+    final_scores = W_EMB * normalize(emb_scores) + (1 - W_EMB) * normalize(scores)
+    
+    return final_scores
+
+
 df = pd.read_parquet("data/fantasy_books_10k.parquet")
 df["shelf_text"] = df["popular_shelves"].apply(clean_shelves)
 
@@ -123,21 +149,10 @@ def recommend(query, n=10):
 
     idx = matches.index[0]
 
-
-    scores = cosine_similarity(matrix[idx], matrix).flatten()
-    emb_scores = cosine_similarity(embeddings[idx].reshape(1, -1), embeddings).flatten()
-
-
-    scores[idx] = 0
-    emb_scores[idx] = 0
-
-
+    final_scores = score_book(idx)
     seen = set(df.loc[idx, 'author'])
     results = []
-
-
-    final_scores = W_EMB * normalize(emb_scores) + (1 - W_EMB) * normalize(scores)
-
+        
 
     for i in final_scores.argsort()[::-1]:
         authors = set(df.loc[i, 'author'])
@@ -160,6 +175,7 @@ def recommend(query, n=10):
             "title": df.loc[i, 'title'],
             "score": round(float(final_scores[i]),2),
             "shelves": [shelf_names[j] for j in best],
+            "label": match_label(final_scores[i])
         })
         
         

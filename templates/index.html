@@ -4,58 +4,136 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Book Wizard</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 48px 20px;
+            background: #17302b;
+            color: #f4efe2;
+            font-family: system-ui, sans-serif;
+            line-height: 1.5;
+        }
+        main { max-width: 720px; margin: 0 auto; }
+        h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+        h1 { font-size: 44px; margin: 0 0 8px; }
+        h2 { font-size: 22px; margin: 40px 0 16px; }
+        .intro { margin: 0 0 28px; color: #c3d0c8; }
+
+        form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+        label { display: block; font-size: 14px; margin-bottom: 4px; color: #c3d0c8; }
+        .grow { flex: 1 1 260px; }
+        input, button {
+            font: inherit;
+            padding: 11px 14px;
+            border-radius: 6px;
+            border: 1px solid transparent;
+        }
+        input { width: 100%; background: #f4efe2; color: #1d2a26; }
+        #n { width: 90px; }
+        button { background: #e0a83e; color: #1d2a26; font-weight: 600; cursor: pointer; }
+        button:hover { background: #edba58; }
+        button:disabled { opacity: 0.6; cursor: wait; }
+        input:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+        ul { list-style: none; margin: 0; padding: 0; }
+        .book {
+            background: #f4efe2;
+            color: #1d2a26;
+            border-radius: 8px;
+            padding: 18px 20px;
+            margin-bottom: 12px;
+        }
+        .book h3 { margin: 0 0 4px; font-size: 19px; }
+        .match { margin: 0 0 10px; font-size: 14px; color: #5a655f; }
+        .match.top { color: #8a4b0f; font-weight: 600; }
+        .shelf {
+            display: inline-block;
+            background: #dfe5d8;
+            border-radius: 4px;
+            padding: 2px 8px;
+            margin: 0 6px 6px 0;
+            font-size: 13px;
+        }
+        .message { margin-top: 32px; }
+    </style>
 </head>
 <body>
-    <h1>Book Wizard</h1>
-    <form id="recommendationForm">
-        <label for="query">Search for a book:</label>
-        <input type="text" id="query" name="query" required>
-        <label for="n">Number of recommendations:</label>
-        <input type="number" id="n" name="n" min="1" max="20" value="10">
-        <button type="submit">Get Recommendations</button>
-    </form>
-    <div id="results"></div>
+    <main>
+        <h1>Book Wizard</h1>
+        <p class="intro">Enter a fantasy book you loved and find what to read next.</p>
+
+        <form id="recommendationForm">
+            <div class="grow">
+                <label for="query">Book title</label>
+                <input type="text" id="query" name="query" placeholder="The Hobbit" required>
+            </div>
+            <div>
+                <label for="n">Results</label>
+                <input type="number" id="n" name="n" min="1" max="20" value="10">
+            </div>
+            <button type="submit" id="submit">Find books</button>
+        </form>
+
+        <div id="results" aria-live="polite"></div>
+    </main>
 
     <script>
-        document.getElementById('recommendationForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const query = document.getElementById('query').value;
-            const n = document.getElementById('n').value;
-            const resultsDiv = document.getElementById('results');
+        const form = document.getElementById('recommendationForm');
+        const button = document.getElementById('submit');
+        const resultsDiv = document.getElementById('results');
 
-            const response = await fetch(`/recommend?query=${encodeURIComponent(query)}&n=${n}`);
+        function make(tag, className, text) {
+            const el = document.createElement(tag);
+            if (className) el.className = className;
+            if (text) el.textContent = text;
+            return el;
+        }
 
-            if (!response.ok) {
-                resultsDiv.textContent = 'Error fetching recommendations.';
-                return;
-            }
+        function showMessage(text) {
+            resultsDiv.replaceChildren(make('p', 'message', text));
+        }
 
-            const data = await response.json();
-
-            if (data.results.length === 0) {
-                resultsDiv.textContent = 'No recommendations found.';
-                return;
-            }
-
-            resultsDiv.innerHTML = '<h2></h2>';
-            resultsDiv.querySelector('h2').textContent = `Because you liked: ${data.selected}`;
-            const ul = document.createElement('ul');
-
+        function showBooks(data) {
+            const ul = make('ul');
             data.results.forEach(book => {
-                const li = document.createElement('li');
-
-                const title = document.createElement('strong');
-                title.textContent = book.title;
-
-                const why = document.createElement('div');
-                why.textContent = `Why: ${book.shelves.join(', ')}`;
-
-                li.appendChild(title);
-                li.appendChild(why);
-                ul.appendChild(li);
+                const li = make('li', 'book');
+                const isTop = book.label.toLowerCase().startsWith('very');
+                li.append(
+                    make('h3', '', book.title),
+                    make('p', isTop ? 'match top' : 'match', book.label)
+                );
+                book.shelves.forEach(shelf => li.append(make('span', 'shelf', shelf)));
+                ul.append(li);
             });
+            resultsDiv.replaceChildren(make('h2', '', `Because you liked ${data.selected}`), ul);
+        }
 
-            resultsDiv.appendChild(ul);
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const query = document.getElementById('query').value.trim();
+            const n = document.getElementById('n').value;
+
+            button.disabled = true;
+            showMessage('Searching...');
+
+            try {
+                const response = await fetch(`/recommend?query=${encodeURIComponent(query)}&n=${n}`);
+                if (!response.ok) {
+                    showMessage('Something went wrong. Check the title and the number of results.');
+                    return;
+                }
+                const data = await response.json();
+                if (data.results.length === 0) {
+                    showMessage('No book found with that title. Try a shorter part of the title.');
+                    return;
+                }
+                showBooks(data);
+            } catch {
+                showMessage('Could not reach the server. Is it still running?');
+            } finally {
+                button.disabled = false;
+            }
         });
     </script>
 </body>

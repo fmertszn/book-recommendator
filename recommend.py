@@ -17,6 +17,7 @@ NOISE = {
     "owned", "books-i-own", "owned-books", "i-own", "own-it", "have",
     "my-books", "my-library", "library", "borrowed",
     "to-buy", "need-to-buy", "wish-list","on-my-shelf", "my-shelf", "my-book-shelf", "my-bookcase", "my-bookcase","bookshelf",
+    "owned","owned-tbr",
 
     # okuma durumu
     "to-read", "currently-reading", "tbr", "maybe", "re-read","re-reads","to-reread", "to-re-read", "currently-reading", "currently-reading-list",
@@ -26,7 +27,7 @@ NOISE = {
     # beğeni
     "favorites", "favourites", "favorite", "favorite-series","favourite",
     "4-stars", "5-stars","childhood-favorites", "childhood-favourite", "childhood-favourites",
-    "my-favorites","faves",
+    "my-favorites","faves","recommendations","favs","favourite-books","favorite-books","favorite-book","favourite-book",
 
     # içerik hakkında bir şey söylemeyenler
     "default", "books", "novels", "fiction", "series",
@@ -57,48 +58,59 @@ df["shelf_text"] = df["popular_shelves"].apply(clean_shelves)
 
 vectorizer = TfidfVectorizer(token_pattern=r"\S+",min_df=50)
 matrix = vectorizer.fit_transform(df['shelf_text'])
-
-
-query = "Hitchhiker"
-matches = df[df['title'].str.contains(query, case=False, regex=False)]
-
-
-if matches.empty:
-    print("Kitap bulunamadı:", query)
-    raise SystemExit
-
-
-idx = matches.index[0]
-print("Choosen book:", df.loc[idx, 'title'])
-
-
-scores = cosine_similarity(matrix[idx], matrix).flatten()
-emb_scores = cosine_similarity(embeddings[idx].reshape(1, -1), embeddings).flatten()
-
-
-scores[idx] = 0
-emb_scores[idx] = 0
-
-
-seen = set(df.loc[idx, 'author'])
-results = []
-
-final_scores = W_EMB * normalize(emb_scores) + (1 - W_EMB) * normalize(scores)
-
-for i in final_scores.argsort()[::-1]:
-    authors = set(df.loc[i, 'author'])
-    if i == idx or authors & seen or is_sequel(df.loc[i, 'title']) or not authors:
-        continue
-    results.append(i)
-    seen.update(authors)
-    if len(results) >= 10:
-        break
-    
 shelf_names = vectorizer.get_feature_names_out()
 
-for i in results:
-    contrib = matrix[idx].multiply(matrix[i]).toarray().flatten()
-    best = contrib.argsort()[::-1][:5]
-    print("emb:", round(emb_scores[i], 2), "| raf:", round(scores[i], 2), "| final:", round(final_scores[i], 2), "|", df.loc[i, 'title'])
-    print("  ortak:", [shelf_names[j] for j in best])
+def recommend(query, n=10):
+    matches = df[df['title'].str.contains(query, case=False, regex=False)]
+
+
+    if matches.empty:
+        print("Kitap bulunamadı:", query)
+        return []
+
+
+    idx = matches.index[0]
+    print("Choosen book:", df.loc[idx, 'title'])
+
+
+    scores = cosine_similarity(matrix[idx], matrix).flatten()
+    emb_scores = cosine_similarity(embeddings[idx].reshape(1, -1), embeddings).flatten()
+
+
+    scores[idx] = 0
+    emb_scores[idx] = 0
+
+
+    seen = set(df.loc[idx, 'author'])
+    results = []
+
+    final_scores = W_EMB * normalize(emb_scores) + (1 - W_EMB) * normalize(scores)
+
+    for i in final_scores.argsort()[::-1]:
+        authors = set(df.loc[i, 'author'])
+        if i == idx or authors & seen or is_sequel(df.loc[i, 'title']) or not authors:
+            continue
+        results.append(i)
+        seen.update(authors)
+        if len(results) >= n:
+            break
+        
+    output = []
+
+
+    for i in results:
+        contrib = matrix[idx].multiply(matrix[i]).toarray().flatten()
+        best = contrib.argsort()[::-1][:5]
+        
+        output.append({
+            "title": df.loc[i, 'title'],
+            "score": round(float(final_scores[i]),2),
+            "shelves": [shelf_names[j] for j in best],
+        })
+        
+        
+    return output
     
+if __name__ == "__main__":
+    for book in recommend("The Hobbit"):
+        print(book)

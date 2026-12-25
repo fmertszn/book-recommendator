@@ -1,19 +1,22 @@
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+import numpy as np
 import re
 
+embeddings = np.load("data/embeddings.npy")
+W_EMB = 0.5
 
 NOISE = {
     # biçim
     "ebook", "ebooks", "e-book", "e-books", "kindle", "kindle-books",
     "nook", "calibre", "paperback", "audio", "audible",
-    "audiobook", "audiobooks", "audio-book", "audio-books",
+    "audiobook", "audiobooks", "audio-book", "audio-books","séries",
 
     # sahiplik
     "owned", "books-i-own", "owned-books", "i-own", "own-it", "have",
     "my-books", "my-library", "library", "borrowed",
-    "to-buy", "need-to-buy", "wish-list","on-my-shelf", "my-shelf", "my-book-shelf", "my-bookcase", "my-bookcase",
+    "to-buy", "need-to-buy", "wish-list","on-my-shelf", "my-shelf", "my-book-shelf", "my-bookcase", "my-bookcase","bookshelf",
 
     # okuma durumu
     "to-read", "currently-reading", "tbr", "maybe", "re-read","re-reads","to-reread", "to-re-read", "currently-reading", "currently-reading-list",
@@ -36,7 +39,7 @@ def clean_shelves(shelves):
     names = []
     for shelf in shelves:
         name = shelf["name"]
-        if name not in NOISE and not name.startswith("read-"):
+        if name not in NOISE and not name.startswith("read-") and not name.startswith("to-read-"):
             names.append(name)
     return " ".join(names)
 
@@ -44,6 +47,9 @@ def clean_shelves(shelves):
 def is_sequel(title):
     m = re.search(r"#(\d+)", title)
     return m is not None and int(m.group(1)) > 1
+
+def normalize(x):
+    return ((x - x.min()) / (x.max() - x.min()))
 
 df = pd.read_parquet("data/fantasy_books_10k.parquet")
 df["shelf_text"] = df["popular_shelves"].apply(clean_shelves)
@@ -53,8 +59,13 @@ vectorizer = TfidfVectorizer(token_pattern=r"\S+",min_df=50)
 matrix = vectorizer.fit_transform(df['shelf_text'])
 
 
-query = "Naruto"
+query = "Hitchhiker"
 matches = df[df['title'].str.contains(query, case=False, regex=False)]
+
+
+if matches.empty:
+    print("Kitap bulunamadı:", query)
+    raise SystemExit
 
 
 idx = matches.index[0]
@@ -62,12 +73,19 @@ print("Choosen book:", df.loc[idx, 'title'])
 
 
 scores = cosine_similarity(matrix[idx], matrix).flatten()
+emb_scores = cosine_similarity(embeddings[idx].reshape(1, -1), embeddings).flatten()
+
+
+scores[idx] = 0
+emb_scores[idx] = 0
 
 
 seen = set(df.loc[idx, 'author'])
 results = []
 
-for i in scores.argsort()[::-1]:
+final_scores = W_EMB * normalize(emb_scores) + (1 - W_EMB) * normalize(scores)
+
+for i in final_scores.argsort()[::-1]:
     authors = set(df.loc[i, 'author'])
     if i == idx or authors & seen or is_sequel(df.loc[i, 'title']) or not authors:
         continue
@@ -81,6 +99,6 @@ shelf_names = vectorizer.get_feature_names_out()
 for i in results:
     contrib = matrix[idx].multiply(matrix[i]).toarray().flatten()
     best = contrib.argsort()[::-1][:5]
-    print(round(scores[i], 2), df.loc[i, 'title'])
-    print("   ortak:", [shelf_names[j] for j in best])
+    print("emb:", round(emb_scores[i], 2), "| raf:", round(scores[i], 2), "| final:", round(final_scores[i], 2), "|", df.loc[i, 'title'])
+    print("  ortak:", [shelf_names[j] for j in best])
     

@@ -12,7 +12,7 @@ def home(request: Request):
 
 @app.get("/recommend")
 def get_recommendations(
-    query: str = Query(min_length=1),
+    query: list[str] = Query(min_length=1, max_length=5),
     n: int = Query(10, ge=1, le=20)
 ):
     return recommend(query, n)

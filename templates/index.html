@@ -65,8 +65,10 @@
 
         <form id="recommendationForm">
             <div class="grow">
-                <label for="query">Book title</label>
+                <label for="query">Books you loved</label>
                 <input type="text" id="query" name="query" placeholder="The Hobbit" required>
+                <input type="text" name="query" placeholder="Another one (optional)" aria-label="Second book" style="margin-top: 8px">
+                <input type="text" name="query" placeholder="And another (optional)" aria-label="Third book" style="margin-top: 8px">
             </div>
             <div>
                 <label for="n">Results</label>
@@ -106,19 +108,24 @@
                 book.shelves.forEach(shelf => li.append(make('span', 'shelf', shelf)));
                 ul.append(li);
             });
-            resultsDiv.replaceChildren(make('h2', '', `Because you liked ${data.selected}`), ul);
+            resultsDiv.replaceChildren(make('h2', '', `Because you liked ${data.selected.join(', ')}`), ul);
         }
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const query = document.getElementById('query').value.trim();
-            const n = document.getElementById('n').value;
+            
+            const params = new URLSearchParams();
+            document.querySelectorAll('input[name="query"]').forEach(input => {
+                const value = input.value.trim();
+                if (value) params.append('query', value);
+            });
+            params.append('n', document.getElementById('n').value);
 
             button.disabled = true;
             showMessage('Searching...');
 
             try {
-                const response = await fetch(`/recommend?query=${encodeURIComponent(query)}&n=${n}`);
+                const response = await fetch(`/recommend?${params}`);
                 if (!response.ok) {
                     showMessage('Something went wrong. Check the title and the number of results.');
                     return;

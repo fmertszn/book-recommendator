@@ -139,24 +139,49 @@ vectorizer = TfidfVectorizer(token_pattern=r"\S+",min_df=50)
 matrix = vectorizer.fit_transform(df['shelf_text'])
 shelf_names = vectorizer.get_feature_names_out()
 
-def recommend(query, n=10):
-    matches = df[df['title'].str.contains(query, case=False, regex=False)]
+
+def find_books(queries):
+    idxs = []
+    for query in queries:
+        
+        query = query.strip()
+        
+        if len(query) < 2:
+            continue
+        
+        matches = df[df['title'].str.contains(query, case=False, regex=False)]
+        
+        if matches.empty:
+            continue
+        
+        idx = matches.index[0]
+        
+        if idx not in idxs:
+            idxs.append(idx)
+            
+    return idxs
 
 
-    if matches.empty:
-        return {"selected": None, "results": []}
+def recommend(queries, n=10):
+    
+    
+    idxs = find_books(queries)
+    if not idxs:
+        return {"selected": [], "results": []}
 
-
-    idx = matches.index[0]
-
-    final_scores = score_book(idx)
-    seen = set(df.loc[idx, 'author'])
+    all_scores = [score_book(idx) for idx in idxs]
+    final_scores = np.mean(all_scores, axis=0)
+    
+    seen = set()
+    for idx in idxs:
+        seen.update(df.loc[idx, 'author'])
+    
     results = []
         
 
     for i in final_scores.argsort()[::-1]:
         authors = set(df.loc[i, 'author'])
-        if i == idx or authors & seen or is_sequel(df.loc[i, 'title']) or not authors:
+        if i in idxs or authors & seen or is_sequel(df.loc[i, 'title']) or not authors:
             continue
         results.append(i)
         seen.update(authors)
@@ -168,7 +193,7 @@ def recommend(query, n=10):
 
 
     for i in results:
-        contrib = matrix[idx].multiply(matrix[i]).toarray().flatten()
+        contrib = sum(matrix[idx].multiply(matrix[i]) for idx in idxs).toarray().flatten()
         best = contrib.argsort()[::-1][:5]
         
         output.append({
@@ -180,11 +205,13 @@ def recommend(query, n=10):
         
         
     return {
-        "selected": df.loc[idx, 'title'],
+        "selected": df.loc[idxs, 'title'].tolist(),
         "results": output
     }
     
     
 if __name__ == "__main__":
-    for book in recommend("The Hobbit")["results"]:
+    data = recommend(["hobbit", "hitchhiker"])
+    print(data["selected"])
+    for book in data["results"]:
         print(book["title"], book["score"], book["shelves"])

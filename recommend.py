@@ -17,8 +17,9 @@ NOISE = {
     "owned", "books-i-own", "owned-books", "i-own", "own-it", "have",
     "my-books", "my-library", "library", "borrowed",
     "to-buy", "need-to-buy", "wish-list","on-my-shelf", "my-shelf", "my-book-shelf", "my-bookcase", "my-bookcase","bookshelf",
-    "owned","owned-tbr",
-
+    "owned","owned-tbr","books-i-own","books-i-own-tbr","books-i-own-to-read","books-i-own-to-buy","books-i-own-to-reread","books-i-own-to-re-read","books-i-own-to-re-read-tbr",
+    "books-owned","in-my-library","own-read","own-to-read","own-to-buy","own-to-reread","own-to-re-read","own-to-re-read-tbr","owned-bookshelf","owned-book-shelf","owned-bookcase","owned-bookcase-tbr",
+    "own-a-copy","my-collection","my-collection-tbr","my-collection-to-read","my-collection-to-buy","my-collection-to-reread","my-collection-to-re-read","my-collection-to-re-read-tbr",
     # okuma durumu
     "to-read", "currently-reading", "tbr", "maybe", "re-read","re-reads","to-reread", "to-re-read", "currently-reading", "currently-reading-list",
     "dnf", "did-not-finish", "abandoned", "reviewed","re-reading", "reread", "rereading","to-re-read","book-club","book-shelf",

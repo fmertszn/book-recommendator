@@ -1,8 +1,14 @@
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Request
+from fastapi.templating import Jinja2Templates
 from recommend import recommend
 
 
 app = FastAPI()
+templates = Jinja2Templates(directory="templates")
+
+@app.get("/")
+def home(request: Request):
+    return templates.TemplateResponse(request=request, name="index.html")
 
 @app.get("/recommend")
 def get_recommendations(

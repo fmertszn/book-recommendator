@@ -1,11 +1,14 @@
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+from scipy.sparse import csr_matrix
 import numpy as np
 import re
 
 embeddings = np.load("data/embeddings.npy")
-W_EMB = 0.5
+W_EMB = 0.3
+W_SHELF = 0.3
+W_LIKE = 0.4
 
 NOISE = {
     # biçim
@@ -15,7 +18,7 @@ NOISE = {
 
     # sahiplik
     "owned", "books-i-own", "owned-books", "i-own", "own-it", "have",
-    "my-books", "my-library", "library", "borrowed",
+    "my-books", "my-library", "library", "borrowed","home-library",
     "to-buy", "need-to-buy", "wish-list","on-my-shelf", "my-shelf", "my-book-shelf", "my-bookcase", "my-bookcase","bookshelf",
     "owned","owned-tbr","books-i-own","books-i-own-tbr","books-i-own-to-read","books-i-own-to-buy","books-i-own-to-reread","books-i-own-to-re-read","books-i-own-to-re-read-tbr",
     "books-owned","in-my-library","own-read","own-to-read","own-to-buy","own-to-reread","own-to-re-read","own-to-re-read-tbr","owned-bookshelf","owned-book-shelf","owned-bookcase","owned-bookcase-tbr",
@@ -26,7 +29,7 @@ NOISE = {
     "personal-library", "personal-collection", "personal-bookshelf", "personal-shelf", "my-bookshelf","unfinished","on-hold","rereads",
 
     # beğeni
-    "favorites", "favourites", "favorite", "favorite-series","favourite",
+    "favorites", "favourites", "favorite", "favorite-series","favourite","shelfari-favorites",
     "4-stars", "5-stars","childhood-favorites", "childhood-favourite", "childhood-favourites",
     "my-favorites","faves","recommendations","favs","favourite-books","favorite-books","favorite-book","favourite-book","all-time-favorites","all-time-favourites","all-time-favorite","all-time-favourite","favorite-series","favourite-series","favorite-series-books","favourite-series-books",
 
@@ -65,6 +68,7 @@ SYNONYMS = {
     "science-fiction-fantasy": "sci-fi-fantasy",
     "fantasy-science-fiction": "sci-fi-fantasy",
     "science-fiction-and-fantasy": "sci-fi-fantasy",
+    "sci-fi-and-fantasy": "sci-fi-fantasy", "fantasy-fiction": "fantasy"
 
     # fantastik
     "fantasía": "fantasy", "fiction-fantasy": "fantasy",
@@ -105,6 +109,8 @@ def is_sequel(title):
     return m is not None and int(m.group(1)) > 1
 
 def normalize(x):
+    if x.max() == x.min():
+        return x * 0
     return ((x - x.min()) / (x.max() - x.min()))
 
 
@@ -121,12 +127,15 @@ def match_label(score):
 def score_book(idx):
     scores = cosine_similarity(matrix[idx], matrix).flatten()
     emb_scores = cosine_similarity(embeddings[idx].reshape(1, -1), embeddings).flatten()
+    like_scores = cosine_similarity(like_matrix[idx], like_matrix).flatten()
     
     
     scores[idx] = 0
     emb_scores[idx] = 0
+    like_scores[idx] = 0
     
-    final_scores = W_EMB * normalize(emb_scores) + (1 - W_EMB) * normalize(scores)
+    
+    final_scores = W_EMB * normalize(emb_scores) + W_SHELF * normalize(scores) + W_LIKE * normalize(like_scores)
     
     return final_scores
 
@@ -138,6 +147,14 @@ df["shelf_text"] = df["popular_shelves"].apply(clean_shelves)
 vectorizer = TfidfVectorizer(token_pattern=r"\S+",min_df=50)
 matrix = vectorizer.fit_transform(df['shelf_text'])
 shelf_names = vectorizer.get_feature_names_out()
+
+
+likes = pd.read_parquet("data/likes.parquet")
+
+like_matrix = csr_matrix(
+    (np.ones(len(likes)), (likes["book"], likes["user"])),
+    shape=(len(df), likes["user"].max() + 1),
+)
 
 
 def find_books(queries):
@@ -214,7 +231,7 @@ def recommend(queries, n=10):
     
     
 if __name__ == "__main__":
-    data = recommend(["hobbit", "hitchhiker"])
+    data = recommend(["hobbit"])
     print(data["selected"])
     for book in data["results"]:
         print(book["title"], book["score"], book["shelves"])

@@ -142,6 +142,7 @@ shelf_names = vectorizer.get_feature_names_out()
 
 def find_books(queries):
     idxs = []
+    not_found = []
     for query in queries:
         
         query = query.strip()
@@ -152,6 +153,7 @@ def find_books(queries):
         matches = df[df['title'].str.contains(query, case=False, regex=False)]
         
         if matches.empty:
+            not_found.append(query)
             continue
         
         idx = matches.index[0]
@@ -159,15 +161,15 @@ def find_books(queries):
         if idx not in idxs:
             idxs.append(idx)
             
-    return idxs
+    return idxs, not_found
 
 
 def recommend(queries, n=10):
     
     
-    idxs = find_books(queries)
+    idxs, not_found = find_books(queries)
     if not idxs:
-        return {"selected": [], "results": []}
+        return {"selected": [], "results": [],"not_found": not_found}
 
     all_scores = [score_book(idx) for idx in idxs]
     final_scores = np.mean(all_scores, axis=0)
@@ -206,7 +208,8 @@ def recommend(queries, n=10):
         
     return {
         "selected": df.loc[idxs, 'title'].tolist(),
-        "results": output
+        "results": output,
+        "not_found": not_found
     }
     
     

@@ -109,6 +109,9 @@
                 ul.append(li);
             });
             resultsDiv.replaceChildren(make('h2', '', `Because you liked ${data.selected.join(', ')}`), ul);
+            if (data.not_found.length > 0) {
+                resultsDiv.prepend(make('p', 'message', `Couldn't find: ${data.not_found.join(', ')}`));
+            }
         }
 
         form.addEventListener('submit', async (e) => {

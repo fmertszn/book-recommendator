@@ -6,9 +6,10 @@ import numpy as np
 import re
 
 embeddings = np.load("data/embeddings.npy")
-W_EMB = 0.3
+W_EMB = 0.1
 W_SHELF = 0.3
-W_LIKE = 0.4
+W_LIKE = 0.6
+W_POP = 0.2
 
 NOISE = {
     # biçim
@@ -27,7 +28,8 @@ NOISE = {
     "to-read", "currently-reading", "tbr", "maybe", "re-read","re-reads","to-reread", "to-re-read", "currently-reading", "currently-reading-list",
     "dnf", "did-not-finish", "abandoned", "reviewed","re-reading", "reread", "rereading","to-re-read","book-club","book-shelf",
     "personal-library", "personal-collection", "personal-bookshelf", "personal-shelf", "my-bookshelf","unfinished","on-hold","rereads",
-
+    "couldn-t-finish",
+    
     # beğeni
     "favorites", "favourites", "favorite", "favorite-series","favourite","shelfari-favorites",
     "4-stars", "5-stars","childhood-favorites", "childhood-favourite", "childhood-favourites",
@@ -35,7 +37,7 @@ NOISE = {
 
     # içerik hakkında bir şey söylemeyenler
     "default", "books", "novels", "fiction", "series",
-    "part-of-a-series", "first-in-series","novel",
+    "part-of-a-series", "first-in-series","novel","english","dropped","british"
     
     "1001-books-to-read-before-you-die", "1001-books", "1001-books-to-read","1001"
 }
@@ -145,6 +147,7 @@ def score_parts(idx):
 df = pd.read_parquet("data/fantasy_books_10k.parquet")
 df["shelf_text"] = df["popular_shelves"].apply(clean_shelves)
 
+popularity = normalize(np.log1p(df["rating_count"].to_numpy()))
 
 vectorizer = TfidfVectorizer(token_pattern=r"\S+",min_df=50)
 matrix = vectorizer.fit_transform(df['shelf_text'])
@@ -192,6 +195,7 @@ def recommend(queries, n=10):
 
     all_scores = [score_book(idx) for idx in idxs]
     final_scores = np.mean(all_scores, axis=0)
+    rank_scores = final_scores - W_POP * popularity
     
     seen = set()
     for idx in idxs:
@@ -200,7 +204,7 @@ def recommend(queries, n=10):
     results = []
         
 
-    for i in final_scores.argsort()[::-1]:
+    for i in rank_scores.argsort()[::-1]:
         authors = set(df.loc[i, 'author'])
         if i in idxs or authors & seen or is_sequel(df.loc[i, 'title']) or not authors:
             continue

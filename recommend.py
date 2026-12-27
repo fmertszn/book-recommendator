@@ -37,7 +37,7 @@ NOISE = {
 
     # içerik hakkında bir şey söylemeyenler
     "default", "books", "novels", "fiction", "series",
-    "part-of-a-series", "first-in-series","novel","english","dropped","british"
+    "part-of-a-series", "first-in-series","novel","english","dropped","british",
     
     "1001-books-to-read-before-you-die", "1001-books", "1001-books-to-read","1001"
 }
@@ -107,8 +107,8 @@ def clean_shelves(shelves):
 
 
 def is_sequel(title):
-    m = re.search(r"#(\d+)", title)
-    return m is not None and int(m.group(1)) > 1
+    numbers = re.findall(r"(?:#|\bvol(?:ume)?\.?\s*)(\d+)", title, re.IGNORECASE)
+    return any(int(num) > 1 for num in numbers)
 
 def normalize(x):
     if x.max() == x.min():
@@ -161,6 +161,15 @@ like_matrix = csr_matrix(
     shape=(len(df), likes["user"].max() + 1),
 )
 
+def search_titles(query):
+    matches = df[df["title"].str.contains(query, case=False,regex=False)]
+    matches = matches.assign(
+        exact=matches["title"].str.lower() == query.lower(),
+        sequel=[is_sequel(title) for title in matches["title"]],
+    )
+    return matches.sort_values(
+        ["exact","sequel","rating_count"], ascending=[False, True, False]
+    )
 
 def find_books(queries):
     idxs = []
@@ -172,7 +181,7 @@ def find_books(queries):
         if len(query) < 2:
             continue
         
-        matches = df[df['title'].str.contains(query, case=False, regex=False)]
+        matches = search_titles(query)
         
         if matches.empty:
             not_found.append(query)
@@ -186,7 +195,7 @@ def find_books(queries):
     return idxs, not_found
 
 
-def recommend(queries, n=10):
+def recommend(queries, n=10, explore=W_POP):
     
     
     idxs, not_found = find_books(queries)
@@ -195,7 +204,7 @@ def recommend(queries, n=10):
 
     all_scores = [score_book(idx) for idx in idxs]
     final_scores = np.mean(all_scores, axis=0)
-    rank_scores = final_scores - W_POP * popularity
+    rank_scores = final_scores - explore * popularity
     
     seen = set()
     for idx in idxs:
@@ -223,6 +232,7 @@ def recommend(queries, n=10):
         
         output.append({
             "title": df.loc[i, 'title'],
+            "image": df.loc[i, "image_url"],
             "score": round(float(final_scores[i]),2),
             "shelves": [shelf_names[j] for j in best],
             "label": match_label(final_scores[i])

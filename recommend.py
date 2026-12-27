@@ -68,7 +68,7 @@ SYNONYMS = {
     "science-fiction-fantasy": "sci-fi-fantasy",
     "fantasy-science-fiction": "sci-fi-fantasy",
     "science-fiction-and-fantasy": "sci-fi-fantasy",
-    "sci-fi-and-fantasy": "sci-fi-fantasy", "fantasy-fiction": "fantasy"
+    "sci-fi-and-fantasy": "sci-fi-fantasy", "fantasy-fiction": "fantasy",
 
     # fantastik
     "fantasía": "fantasy", "fiction-fantasy": "fantasy",
@@ -125,20 +125,22 @@ def match_label(score):
         return "none"
 
 def score_book(idx):
+    
+    emb, shelf, like = score_parts(idx)
+    return W_EMB * emb + W_SHELF * shelf + W_LIKE * like
+
+def score_parts(idx):
+    
     scores = cosine_similarity(matrix[idx], matrix).flatten()
     emb_scores = cosine_similarity(embeddings[idx].reshape(1, -1), embeddings).flatten()
     like_scores = cosine_similarity(like_matrix[idx], like_matrix).flatten()
-    
     
     scores[idx] = 0
     emb_scores[idx] = 0
     like_scores[idx] = 0
     
-    
-    final_scores = W_EMB * normalize(emb_scores) + W_SHELF * normalize(scores) + W_LIKE * normalize(like_scores)
-    
-    return final_scores
-
+    return normalize(emb_scores), normalize(scores), normalize(like_scores)
+        
 
 df = pd.read_parquet("data/fantasy_books_10k.parquet")
 df["shelf_text"] = df["popular_shelves"].apply(clean_shelves)

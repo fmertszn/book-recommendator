@@ -4,7 +4,7 @@ from scipy.sparse import csr_matrix
 import recommend as rec
 
 
-likes = pd.read_parquet("data/likes.parquet")
+likes = pd.read_parquet("data/likes_30k.parquet")
 
 
 counts = likes["user"].value_counts()
@@ -22,10 +22,11 @@ hidden = test_likes.groupby("user").sample(n=1, random_state=42)
 train = likes.drop(hidden.index)
 
 
-rec.like_matrix = csr_matrix(
-    (np.ones(len(train)), (train["book"], train["user"])),
+rec.like_matrix = rec.l2_normalize(csr_matrix(
+    (np.ones(len(train), dtype="float32"), (train["book"], train["user"])),
     shape=rec.like_matrix.shape,
-)
+))
+rec.like_penalty = rec.like_counts ** 0
 
 
 train_test = train[train["user"].isin(test_users)]

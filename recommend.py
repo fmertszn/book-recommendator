@@ -164,7 +164,7 @@ like_matrix = l2_normalize(csr_matrix(
 ))
 
 like_counts = np.bincount(likes["book"], minlength=len(df))
-like_penalty = like_counts ** 0.25
+like_penalty = like_counts ** 0      
 
 def search_titles(query):
     matches = df[df["title"].str.contains(query, case=False,regex=False)]

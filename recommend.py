@@ -1,11 +1,12 @@
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.preprocessing import normalize as l2_normalize
 from scipy.sparse import csr_matrix
 import numpy as np
 import re
 
-embeddings = np.load("data/embeddings.npy")
+embeddings = l2_normalize(np.load("data/embeddings_30k.npy"))
 W_EMB = 0.1
 W_SHELF = 0.3
 W_LIKE = 0.6
@@ -133,10 +134,11 @@ def score_book(idx):
 
 def score_parts(idx):
     
-    scores = cosine_similarity(matrix[idx], matrix).flatten()
-    emb_scores = cosine_similarity(embeddings[idx].reshape(1, -1), embeddings).flatten()
-    like_scores = cosine_similarity(like_matrix[idx], like_matrix).flatten()
-    
+    scores = (matrix @ matrix[idx].T).toarray().ravel()
+    emb_scores = embeddings @ embeddings[idx]
+    like_scores = (like_matrix @ like_matrix[idx].T).toarray().ravel()
+    like_scores = like_scores / like_penalty
+        
     scores[idx] = 0
     emb_scores[idx] = 0
     like_scores[idx] = 0
@@ -144,7 +146,7 @@ def score_parts(idx):
     return normalize(emb_scores), normalize(scores), normalize(like_scores)
         
 
-df = pd.read_parquet("data/fantasy_books_10k.parquet")
+df = pd.read_parquet("data/books_30k.parquet")
 df["shelf_text"] = df["popular_shelves"].apply(clean_shelves)
 
 popularity = normalize(np.log1p(df["rating_count"].to_numpy()))
@@ -154,12 +156,15 @@ matrix = vectorizer.fit_transform(df['shelf_text'])
 shelf_names = vectorizer.get_feature_names_out()
 
 
-likes = pd.read_parquet("data/likes.parquet")
+likes = pd.read_parquet("data/likes_30k.parquet")
 
-like_matrix = csr_matrix(
-    (np.ones(len(likes)), (likes["book"], likes["user"])),
+like_matrix = l2_normalize(csr_matrix(
+    (np.ones(len(likes), dtype="float32"), (likes["book"], likes["user"])),
     shape=(len(df), likes["user"].max() + 1),
-)
+))
+
+like_counts = np.bincount(likes["book"], minlength=len(df))
+like_penalty = like_counts ** 0.25
 
 def search_titles(query):
     matches = df[df["title"].str.contains(query, case=False,regex=False)]
@@ -232,6 +237,7 @@ def recommend(queries, n=10, explore=W_POP):
         
         output.append({
             "title": df.loc[i, 'title'],
+            "authors": ", ".join(df.loc[i, "author_names"]),
             "image": df.loc[i, "image_url"],
             "score": round(float(final_scores[i]),2),
             "shelves": [shelf_names[j] for j in best],

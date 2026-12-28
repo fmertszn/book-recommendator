@@ -266,6 +266,7 @@
                 const info = document.createElement('div');
                 info.append(
                     make('h2', '', book.title),
+                    make('p', 'why', `by ${book.authors}`),
                     make('p', 'why', `${book.label} · ${book.shelves.join(', ')}`)
                 );
                 li.append(makeCover(book.image), info);

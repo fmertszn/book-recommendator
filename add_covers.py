@@ -2,7 +2,7 @@ import gzip
 import json
 import pandas as pd
 
-PATH = "data/fantasy_books_10k.parquet"
+PATH = "data/books_30k.parquet"
 df = pd.read_parquet(PATH)
 wanted_books = set(df["book_id"])
 wanted_works = set(df["work_id"])
@@ -11,7 +11,7 @@ own = {}
 other = {}    
 best = {}     
 
-with gzip.open("data/goodreads_books_fantasy_paranormal.json.gz", "rt", encoding="utf-8") as f:
+with gzip.open("data/goodreads_books.json.gz", "rt", encoding="utf-8") as f:
     for line in f:
         book = json.loads(line)
         work_id = book["work_id"]
